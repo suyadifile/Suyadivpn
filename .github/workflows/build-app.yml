@@ -1,0 +1,151 @@
+name: Build SuyadiVPN APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'suyadivpn-v2rayng.patch'
+      - '.github/workflows/build-app.yml'
+
+permissions:
+  contents: write
+
+env:
+  NDK_VERSION: '30.0.16248370'
+  UPSTREAM_COMMIT: c149b06cdcc7b548e83e2146be3cf268db8442b0
+  APP_ID: id.web.suyadi.vpn
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout this repo (patch)
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Clone upstream v2rayNG at pinned commit
+        run: |
+          git clone https://github.com/2dust/v2rayNG.git upstream
+          cd upstream
+          git checkout "$UPSTREAM_COMMIT"
+          git submodule update --init --recursive --force
+
+      - name: Apply SuyadiVPN patch
+        working-directory: upstream
+        run: git apply --verbose ../suyadivpn-v2rayng.patch
+
+      - name: Set application id
+        working-directory: upstream
+        run: sed -i "s/applicationId = \"com.v2ray.ang\"/applicationId = \"$APP_ID\"/" V2rayNG/app/build.gradle.kts && grep -n "applicationId" V2rayNG/app/build.gradle.kts
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          log-accepted-android-sdk-licenses: false
+          cmdline-tools-version: '14742923'
+          packages: 'platforms;android-37.1 build-tools;37.0.0 platform-tools'
+
+      - name: Install NDK
+        run: |
+          echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=0 --install "ndk;$NDK_VERSION"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> $GITHUB_ENV
+
+      - name: Restore cached libhevtun
+        id: cache-libhevtun-restore
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ github.workspace }}/upstream/libs
+          key: suyadi-libhevtun-${{ runner.os }}-${{ env.NDK_VERSION }}-${{ env.UPSTREAM_COMMIT }}
+
+      - name: Build libhevtun
+        if: steps.cache-libhevtun-restore.outputs.cache-hit != 'true'
+        working-directory: upstream
+        run: bash compile-hevtun.sh
+
+      - name: Save libhevtun
+        if: steps.cache-libhevtun-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ github.workspace }}/upstream/libs
+          key: suyadi-libhevtun-${{ runner.os }}-${{ env.NDK_VERSION }}-${{ env.UPSTREAM_COMMIT }}
+
+      - name: Copy libhevtun
+        run: cp -r upstream/libs upstream/V2rayNG/app
+
+      - name: Find AndroidLibXrayLite tag
+        working-directory: upstream/AndroidLibXrayLite
+        run: |
+          CURRENT_TAG=$(git describe --tags --exact-match)
+          echo "CURRENT_TAG=$CURRENT_TAG" >> $GITHUB_ENV
+
+      - name: Download libv2ray
+        uses: robinraju/release-downloader@v1.13
+        with:
+          repository: '2dust/AndroidLibXrayLite'
+          tag: ${{ env.CURRENT_TAG }}
+          fileName: 'libv2ray.aar'
+          out-file-path: upstream/V2rayNG/app/libs/
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Prepare signing key
+        env:
+          KS_B64: ${{ secrets.APP_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.APP_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.APP_KEYSTORE_ALIAS }}
+          KEY_PASS: ${{ secrets.APP_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > $RUNNER_TEMP/release.jks
+            echo "SIGN_PASS=$KS_PASS" >> $GITHUB_ENV
+            echo "SIGN_ALIAS=$KS_ALIAS" >> $GITHUB_ENV
+            echo "SIGN_KEYPASS=$KEY_PASS" >> $GITHUB_ENV
+            echo "Pakai keystore dari secrets"
+          else
+            echo "::warning::Secret keystore belum diisi. Memakai key sementara; update antar-build akan gagal tanpa uninstall."
+            TMP_PASS=$(openssl rand -hex 12)
+            keytool -genkeypair -keystore $RUNNER_TEMP/release.jks -alias temp -keyalg RSA -keysize 2048 -validity 10000 -storepass "$TMP_PASS" -keypass "$TMP_PASS" -dname "CN=SuyadiVPN"
+            echo "SIGN_PASS=$TMP_PASS" >> $GITHUB_ENV
+            echo "SIGN_ALIAS=temp" >> $GITHUB_ENV
+            echo "SIGN_KEYPASS=$TMP_PASS" >> $GITHUB_ENV
+          fi
+          echo "SIGN_FILE=$RUNNER_TEMP/release.jks" >> $GITHUB_ENV
+
+      - name: Build APK
+        working-directory: upstream/V2rayNG
+        run: |
+          echo "sdk.dir=${ANDROID_HOME}" > local.properties
+          chmod 755 gradlew
+          ./gradlew assemblePlaystoreRelease -PNDK_VERSION="$NDK_VERSION" -PABI_FILTERS="arm64-v8a;armeabi-v7a" \
+            -Pandroid.injected.signing.store.file="$SIGN_FILE" \
+            -Pandroid.injected.signing.store.password="$SIGN_PASS" \
+            -Pandroid.injected.signing.key.alias="$SIGN_ALIAS" \
+            -Pandroid.injected.signing.key.password="$SIGN_KEYPASS"
+
+      - name: Rename APKs
+        run: |
+          cd upstream/V2rayNG/app/build/outputs/apk/playstore/release
+          for f in v2rayNG_*.apk; do mv "$f" "SuyadiVPN-${f#v2rayNG_}"; done
+          ls -la *.apk
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: suyadivpn-apk
+          path: upstream/V2rayNG/app/build/outputs/apk/playstore/release/*.apk
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="app-${{ github.run_number }}"
+          gh release create "$TAG" upstream/V2rayNG/app/build/outputs/apk/playstore/release/*.apk \
+            --repo "${{ github.repository }}" \
+            --title "SuyadiVPN $TAG" \
+            --notes "Aplikasi client SuyadiVPN (login member, Start/Stop, VLESS/VMess/Trojan, tambah dan edit config). Pilih APK arm64-v8a untuk HP Android modern."
