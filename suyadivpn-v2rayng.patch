@@ -139,10 +139,10 @@ index 0000000..493be70
 +}
 diff --git a/V2rayNG/app/src/main/java/com/v2ray/ang/suyadi/SuyadiHomeScreen.kt b/V2rayNG/app/src/main/java/com/v2ray/ang/suyadi/SuyadiHomeScreen.kt
 new file mode 100644
-index 0000000..c4c912e
+index 0000000..198f427
 --- /dev/null
 +++ b/V2rayNG/app/src/main/java/com/v2ray/ang/suyadi/SuyadiHomeScreen.kt
-@@ -0,0 +1,596 @@
+@@ -0,0 +1,954 @@
 +package com.v2ray.ang.suyadi
 +
 +import android.os.SystemClock
@@ -216,6 +216,22 @@ index 0000000..c4c912e
 +import kotlinx.coroutines.delay
 +import kotlinx.coroutines.withContext
 +import java.util.Locale
++import android.widget.Toast
++import androidx.activity.compose.BackHandler
++import androidx.compose.foundation.text.BasicTextField
++import androidx.compose.material3.Switch
++import androidx.compose.material3.SwitchDefaults
++import androidx.compose.runtime.rememberCoroutineScope
++import androidx.compose.runtime.saveable.rememberSaveable
++import androidx.compose.ui.graphics.SolidColor
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.text.TextStyle
++import com.v2ray.ang.AppConfig
++import com.v2ray.ang.handler.AngConfigManager
++import com.v2ray.ang.handler.SettingsManager
++import kotlinx.coroutines.launch
++import java.net.Inet4Address
++import java.net.NetworkInterface
 +
 +private val GlassFill = Color.White.copy(alpha = 0.05f)
 +private val GlassBorder = Color.White.copy(alpha = 0.09f)
@@ -244,7 +260,24 @@ index 0000000..c4c912e
 +    else -> String.format(Locale.US, "%d KB", b / 1024L)
 +}
 +
-+/** Layar utama SuyadiVPN: Start/Stop, kecepatan, pilihan protokol, daftar config. */
++
++/** Alamat IP HP ini di jaringan hotspot (kalau hotspot menyala), untuk diisi di HP lain sebagai proxy. */
++private fun findHotspotIp(): String? = try {
++    val preferred = listOf("ap", "swlan", "rndis", "wlan", "eth")
++    NetworkInterface.getNetworkInterfaces().toList()
++        .filter { it.isUp && !it.isLoopback }
++        .mapNotNull { nif ->
++            val ip = nif.inetAddresses.toList().firstOrNull { it is Inet4Address && !it.isLoopbackAddress }
++            if (ip == null) null else nif.name to ip.hostAddress
++        }
++        .sortedBy { (name, _) -> preferred.indexOfFirst { name.startsWith(it) }.let { if (it < 0) 99 else it } }
++        .firstOrNull { (name, _) -> preferred.any { name.startsWith(it) } }
++        ?.second
++} catch (e: Exception) {
++    null
++}
++
++/** Layar utama SuyadiVPN: Start/Stop, kecepatan, config dipakai, hotspot. Daftar config ada di halaman Kelola config. */
 +@Composable
 +fun SuyadiHomeScreen(
 +    vm: MainViewModel,
@@ -254,12 +287,16 @@ index 0000000..c4c912e
 +    val state by vm.uiState.collectAsStateWithLifecycle()
 +    var traffic by remember { mutableStateOf(TrafficSnapshot()) }
 +    val lifecycleOwner = LocalLifecycleOwner.current
++    val context = LocalContext.current
++    val scope = rememberCoroutineScope()
 +
-+    var filter by remember { mutableStateOf<EConfigType?>(null) }
++    var page by rememberSaveable { mutableStateOf(0) } // 0 = utama, 1 = kelola config
 +    var menuOpen by remember { mutableStateOf(false) }
 +    var addOpen by remember { mutableStateOf(false) }
 +    var deleteTarget by remember { mutableStateOf<ServersCache?>(null) }
 +    var profiles by remember { mutableStateOf(emptyList<ServersCache>()) }
++
++    BackHandler(enabled = page == 1) { page = 0 }
 +
 +    // Baca daftar config hanya saat layar terlihat; berhenti di latar belakang untuk hemat baterai.
 +    LaunchedEffect(lifecycleOwner) {
@@ -289,11 +326,24 @@ index 0000000..c4c912e
 +
 +    val running = state.isRunning
 +    val accent = if (running) SuyadiColors.Green else SuyadiColors.Sky
-+    val visible = profiles.filter { filter == null || it.profile.configType == filter }
 +    val selected = profiles.firstOrNull { it.guid == state.selectedGuid }
 +
 +    val down = fmtSpeed(if (running) traffic.downBps else 0.0)
 +    val up = fmtSpeed(if (running) traffic.upBps else 0.0)
++
++    // Hotspot: pengaturan berbagi proxy ke perangkat lain. Berlaku setelah VPN disambung ulang.
++    var share by remember { mutableStateOf(MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING, false)) }
++    var shareAtConnect by rememberSaveable(running) { mutableStateOf(share) }
++    var hotspotIp by remember { mutableStateOf<String?>(null) }
++    LaunchedEffect(lifecycleOwner, share, running) {
++        if (!share || !running) return@LaunchedEffect
++        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
++            while (true) {
++                hotspotIp = withContext(Dispatchers.IO) { findHotspotIp() }
++                delay(3000)
++            }
++        }
++    }
 +
 +    Box(
 +        Modifier
@@ -303,198 +353,260 @@ index 0000000..c4c912e
 +                val r = 260.dp.toPx()
 +                val c = Offset(size.width / 2f, 250.dp.toPx())
 +                drawCircle(
-+                    brush = Brush.radialGradient(listOf(accent.copy(alpha = 0.28f), Color.Transparent), c, r),
++                    brush = Brush.radialGradient(listOf(accent.copy(alpha = if (page == 0) 0.28f else 0.12f), Color.Transparent), c, r),
 +                    radius = r,
 +                    center = c
 +                )
 +            }
 +    ) {
-+        Column(
-+            Modifier
-+                .fillMaxSize()
-+                .systemBarsPadding()
-+        ) {
-+            Row(
++        if (page == 0) {
++            Column(
 +                Modifier
-+                    .fillMaxWidth()
-+                    .padding(horizontal = 20.dp, vertical = 12.dp),
-+                verticalAlignment = Alignment.CenterVertically
++                    .fillMaxSize()
++                    .systemBarsPadding()
 +            ) {
-+                ShieldLogo(Modifier.size(38.dp))
-+                Spacer(Modifier.width(10.dp))
-+                Text(
-+                    "SuyadiVPN",
-+                    color = SuyadiColors.TextMain,
-+                    fontSize = 20.sp,
-+                    fontWeight = FontWeight.Bold,
-+                    modifier = Modifier.weight(1f)
-+                )
-+                Box {
-+                    TextButton(onClick = { menuOpen = true }) {
-+                        Text("Menu", color = SuyadiColors.Sky)
-+                    }
-+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-+                        DropdownMenuItem(
-+                            text = { Text("Langganan (subscription)") },
-+                            onClick = { menuOpen = false; onNavigate(MainDestination.Subscriptions) }
-+                        )
-+                        DropdownMenuItem(
-+                            text = { Text("Pengaturan") },
-+                            onClick = { menuOpen = false; onNavigate(MainDestination.Settings) }
-+                        )
-+                    }
-+                }
-+            }
-+
-+            LazyColumn(
-+                Modifier.weight(1f),
-+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 110.dp),
-+                verticalArrangement = Arrangement.spacedBy(10.dp)
-+            ) {
-+                item {
-+                    Column(
-+                        Modifier.fillMaxWidth(),
-+                        horizontalAlignment = Alignment.CenterHorizontally
-+                    ) {
-+                        PowerButton(running, accent) { onAction(MainAction.ToggleService) }
-+                        Text(
-+                            if (running) "Terhubung" else "Terputus",
-+                            color = accent,
-+                            fontSize = 20.sp,
-+                            fontWeight = FontWeight.Bold
-+                        )
-+                        if (running) {
-+                            ConnectedTimer(selected?.profile?.remarks.orEmpty())
-+                            Text(
-+                                "Ketuk untuk tes koneksi",
-+                                color = SuyadiColors.Muted,
-+                                fontSize = 11.sp,
-+                                modifier = Modifier
-+                                    .clickable { onAction(MainAction.TestCurrentServer) }
-+                                    .padding(top = 2.dp)
++                Row(
++                    Modifier
++                        .fillMaxWidth()
++                        .padding(horizontal = 20.dp, vertical = 12.dp),
++                    verticalAlignment = Alignment.CenterVertically
++                ) {
++                    ShieldLogo(Modifier.size(38.dp))
++                    Spacer(Modifier.width(10.dp))
++                    Text(
++                        "SuyadiVPN",
++                        color = SuyadiColors.TextMain,
++                        fontSize = 20.sp,
++                        fontWeight = FontWeight.Bold,
++                        modifier = Modifier.weight(1f)
++                    )
++                    Box {
++                        TextButton(onClick = { menuOpen = true }) {
++                            Text("Menu", color = SuyadiColors.Sky)
++                        }
++                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
++                            DropdownMenuItem(
++                                text = { Text("Langganan (subscription)") },
++                                onClick = { menuOpen = false; onNavigate(MainDestination.Subscriptions) }
 +                            )
-+                            Text(
-+                                vm.formatStatus(state.status),
-+                                color = SuyadiColors.Muted,
-+                                fontSize = 11.sp
-+                            )
-+                        } else {
-+                            Text(
-+                                "Ketuk tombol untuk menyambung",
-+                                color = SuyadiColors.Muted,
-+                                fontSize = 13.sp
++                            DropdownMenuItem(
++                                text = { Text("Pengaturan") },
++                                onClick = { menuOpen = false; onNavigate(MainDestination.Settings) }
 +                            )
 +                        }
 +                    }
 +                }
 +
-+                item {
-+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-+                        SpeedCard(
-+                            "Download", "↓", SuyadiColors.Green, down,
-+                            if (running) traffic.downTotal else 0L, traffic.downHistory,
-+                            Modifier.weight(1f)
-+                        )
-+                        SpeedCard(
-+                            "Upload", "↑", SuyadiColors.Sky, up,
-+                            if (running) traffic.upTotal else 0L, traffic.upHistory,
-+                            Modifier.weight(1f)
-+                        )
-+                    }
-+                }
-+
-+                item {
-+                    Row(
-+                        Modifier
-+                            .fillMaxWidth()
-+                            .clip(RoundedCornerShape(14.dp))
-+                            .background(Color.White.copy(alpha = 0.06f))
-+                            .padding(4.dp)
-+                    ) {
-+                        Segment("Semua", filter == null, Modifier.weight(1f)) { filter = null }
-+                        Segment("VLESS", filter == EConfigType.VLESS, Modifier.weight(1f)) { filter = EConfigType.VLESS }
-+                        Segment("VMess", filter == EConfigType.VMESS, Modifier.weight(1f)) { filter = EConfigType.VMESS }
-+                        Segment("Trojan", filter == EConfigType.TROJAN, Modifier.weight(1f)) { filter = EConfigType.TROJAN }
-+                    }
-+                }
-+
-+                if (visible.isEmpty()) {
++                LazyColumn(
++                    Modifier.weight(1f),
++                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 24.dp),
++                    verticalArrangement = Arrangement.spacedBy(12.dp)
++                ) {
 +                    item {
-+                        Text(
-+                            if (profiles.isEmpty())
-+                                "Belum ada config. Tekan \"+ Tambah config\" untuk menempel link vmess / vless / trojan."
-+                            else
-+                                "Tidak ada config untuk protokol ini.",
-+                            color = SuyadiColors.Muted,
-+                            fontSize = 13.sp,
-+                            textAlign = TextAlign.Center,
-+                            modifier = Modifier
-+                                .fillMaxWidth()
-+                                .padding(vertical = 18.dp)
-+                        )
++                        Column(
++                            Modifier.fillMaxWidth(),
++                            horizontalAlignment = Alignment.CenterHorizontally
++                        ) {
++                            PowerButton(running, accent) { onAction(MainAction.ToggleService) }
++                            Text(
++                                if (running) "Terhubung" else "Terputus",
++                                color = accent,
++                                fontSize = 20.sp,
++                                fontWeight = FontWeight.Bold
++                            )
++                            if (running) {
++                                ConnectedTimer(selected?.profile?.remarks.orEmpty())
++                                Text(
++                                    "Ketuk untuk tes koneksi",
++                                    color = SuyadiColors.Muted,
++                                    fontSize = 11.sp,
++                                    modifier = Modifier
++                                        .clickable { onAction(MainAction.TestCurrentServer) }
++                                        .padding(top = 2.dp)
++                                )
++                                Text(
++                                    vm.formatStatus(state.status),
++                                    color = SuyadiColors.Muted,
++                                    fontSize = 11.sp
++                                )
++                            } else {
++                                Text(
++                                    "Ketuk tombol untuk menyambung",
++                                    color = SuyadiColors.Muted,
++                                    fontSize = 13.sp
++                                )
++                            }
++                        }
 +                    }
-+                }
 +
-+                items(visible, key = { it.guid }) { item ->
-+                    val p = item.profile
-+                    val isSelected = item.guid == state.selectedGuid
-+                    val shape = RoundedCornerShape(16.dp)
-+                    Row(
-+                        Modifier
-+                            .fillMaxWidth()
-+                            .clip(shape)
-+                            .background(GlassFill)
-+                            .border(
-+                                if (isSelected) 1.5.dp else 1.dp,
-+                                if (isSelected) SuyadiColors.Sky.copy(alpha = 0.8f) else GlassBorder,
-+                                shape
++                    item {
++                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                            SpeedCard(
++                                "Download", "↓", SuyadiColors.Green, down,
++                                if (running) traffic.downTotal else 0L, traffic.downHistory,
++                                Modifier.weight(1f)
 +                            )
-+                            .clickable { onAction(MainAction.SelectServer(item.guid)) }
-+                            .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
-+                        verticalAlignment = Alignment.CenterVertically
-+                    ) {
-+                        Column(Modifier.weight(1f)) {
++                            SpeedCard(
++                                "Upload", "↑", SuyadiColors.Sky, up,
++                                if (running) traffic.upTotal else 0L, traffic.upHistory,
++                                Modifier.weight(1f)
++                            )
++                        }
++                    }
++
++                    item {
++                        val shape = RoundedCornerShape(18.dp)
++                        Column(
++                            Modifier
++                                .fillMaxWidth()
++                                .clip(shape)
++                                .background(GlassFill)
++                                .border(1.5.dp, SuyadiColors.Sky.copy(alpha = 0.8f), shape)
++                                .padding(horizontal = 16.dp, vertical = 12.dp)
++                        ) {
++                            Text("CONFIG DIPAKAI", color = SuyadiColors.Muted, fontSize = 11.sp, letterSpacing = 1.sp)
++                            if (selected != null) {
++                                val sp = selected.profile
++                                Text(
++                                    sp.remarks.ifBlank { sp.server.orEmpty() },
++                                    color = SuyadiColors.TextMain,
++                                    fontSize = 18.sp,
++                                    fontWeight = FontWeight.SemiBold,
++                                    maxLines = 1,
++                                    overflow = TextOverflow.Ellipsis
++                                )
++                                Text(
++                                    "${protocolLabel(sp.configType)} · ${sp.server}:${sp.serverPort}",
++                                    color = SuyadiColors.Muted,
++                                    fontSize = 13.sp,
++                                    maxLines = 1,
++                                    overflow = TextOverflow.Ellipsis
++                                )
++                            } else {
++                                Text(
++                                    "Belum ada config dipilih",
++                                    color = SuyadiColors.Muted,
++                                    fontSize = 15.sp,
++                                    modifier = Modifier.padding(top = 4.dp)
++                                )
++                            }
++                        }
++                    }
++
++                    item {
++                        val shape = RoundedCornerShape(16.dp)
++                        Row(
++                            Modifier
++                                .fillMaxWidth()
++                                .clip(shape)
++                                .border(1.5.dp, SuyadiColors.Sky, shape)
++                                .clickable { page = 1 }
++                                .padding(horizontal = 16.dp, vertical = 14.dp),
++                            verticalAlignment = Alignment.CenterVertically
++                        ) {
 +                            Text(
-+                                p.remarks.ifBlank { p.server.orEmpty() },
-+                                color = SuyadiColors.TextMain,
-+                                fontSize = 15.sp,
-+                                fontWeight = FontWeight.SemiBold,
-+                                maxLines = 1,
-+                                overflow = TextOverflow.Ellipsis
++                                "⚙  Kelola config",
++                                color = SuyadiColors.Sky,
++                                fontSize = 16.sp,
++                                fontWeight = FontWeight.Bold,
++                                modifier = Modifier.weight(1f)
 +                            )
-+                            Text(
-+                                "${protocolLabel(p.configType)} · ${p.server}:${p.serverPort}",
-+                                color = SuyadiColors.Muted,
-+                                fontSize = 12.sp,
-+                                maxLines = 1,
-+                                overflow = TextOverflow.Ellipsis
-+                            )
++                            Text("${profiles.size} config  ›", color = SuyadiColors.Sky, fontSize = 14.sp)
 +                        }
-+                        if (isSelected) {
-+                            Text("Dipilih", color = SuyadiColors.Sky, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-+                        }
-+                        TextButton(onClick = { onAction(MainAction.EditServer(item.guid, p)) }) {
-+                            Text("Edit", color = SuyadiColors.Sky, fontSize = 13.sp)
-+                        }
-+                        TextButton(onClick = { deleteTarget = item }) {
-+                            Text("Hapus", color = SuyadiColors.Red, fontSize = 13.sp)
++                    }
++
++                    item {
++                        val shape = RoundedCornerShape(16.dp)
++                        Column(
++                            Modifier
++                                .fillMaxWidth()
++                                .clip(shape)
++                                .background(GlassFill)
++                                .border(1.dp, GlassBorder, shape)
++                                .padding(horizontal = 16.dp, vertical = 10.dp)
++                        ) {
++                            Row(verticalAlignment = Alignment.CenterVertically) {
++                                Column(Modifier.weight(1f)) {
++                                    Text(
++                                        "Bagikan ke hotspot",
++                                        color = SuyadiColors.TextMain,
++                                        fontSize = 15.sp,
++                                        fontWeight = FontWeight.SemiBold
++                                    )
++                                    Text(
++                                        "Izinkan HP lain yang tersambung ke hotspotmu memakai koneksi ini",
++                                        color = SuyadiColors.Muted,
++                                        fontSize = 12.sp
++                                    )
++                                }
++                                Switch(
++                                    checked = share,
++                                    onCheckedChange = {
++                                        share = it
++                                        MmkvManager.encodeSettings(AppConfig.PREF_PROXY_SHARING, it)
++                                    },
++                                    colors = SwitchDefaults.colors(
++                                        checkedTrackColor = SuyadiColors.Sky,
++                                        checkedThumbColor = SuyadiColors.Navy
++                                    )
++                                )
++                            }
++                            if (share) {
++                                if (running && share != shareAtConnect) {
++                                    Text(
++                                        "Putuskan lalu sambungkan lagi agar berlaku.",
++                                        color = SuyadiColors.Sky,
++                                        fontSize = 12.sp,
++                                        modifier = Modifier.padding(top = 6.dp)
++                                    )
++                                } else if (running) {
++                                    val port = SettingsManager.getHttpPort()
++                                    Text(
++                                        "Di HP lain: Wi-Fi → Proxy manual → Host ${hotspotIp ?: "(nyalakan hotspot dulu)"}, Port $port",
++                                        color = SuyadiColors.TextMain,
++                                        fontSize = 12.sp,
++                                        modifier = Modifier.padding(top = 6.dp)
++                                    )
++                                    Text(
++                                        "Siapa pun yang tersambung ke hotspotmu bisa memakai koneksi ini. Pakai sandi hotspot yang kuat.",
++                                        color = SuyadiColors.Muted,
++                                        fontSize = 11.sp,
++                                        modifier = Modifier.padding(top = 4.dp)
++                                    )
++                                } else {
++                                    Text(
++                                        "Aktif setelah VPN disambungkan.",
++                                        color = SuyadiColors.Muted,
++                                        fontSize = 12.sp,
++                                        modifier = Modifier.padding(top = 6.dp)
++                                    )
++                                }
++                            }
 +                        }
 +                    }
 +                }
 +            }
-+        }
-+
-+        Box(
-+            Modifier
-+                .align(Alignment.BottomEnd)
-+                .systemBarsPadding()
-+                .padding(end = 18.dp, bottom = 18.dp)
-+                .clip(RoundedCornerShape(30.dp))
-+                .background(Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFF0EA5E9))))
-+                .clickable { addOpen = true }
-+                .padding(horizontal = 20.dp, vertical = 14.dp)
-+        ) {
-+            Text("＋  Tambah config", color = SuyadiColors.Navy, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
++        } else {
++            ConfigManagerPage(
++                profiles = profiles,
++                selectedGuid = state.selectedGuid,
++                onBack = { page = 0 },
++                onSelect = { onAction(MainAction.SelectServer(it.guid)) },
++                onCopy = { item ->
++                    scope.launch {
++                        val ok = withContext(Dispatchers.IO) { AngConfigManager.share2Clipboard(context, item.guid) == 0 }
++                        val name = item.profile.remarks.ifBlank { item.profile.server.orEmpty() }
++                        Toast.makeText(
++                            context,
++                            if (ok) "Link config \"$name\" disalin" else "Gagal menyalin config",
++                            Toast.LENGTH_SHORT
++                        ).show()
++                    }
++                },
++                onEdit = { onAction(MainAction.EditServer(it.guid, it.profile)) },
++                onDelete = { deleteTarget = it },
++                onAdd = { addOpen = true },
++            )
 +        }
 +    }
 +
@@ -548,6 +660,252 @@ index 0000000..c4c912e
 +                TextButton(onClick = { deleteTarget = null }) { Text("Batal", color = SuyadiColors.Sky) }
 +            }
 +        )
++    }
++}
++
++/** Halaman khusus mengelola config: cari, filter, pilih, salin, edit, hapus, tambah. */
++@Composable
++private fun ConfigManagerPage(
++    profiles: List<ServersCache>,
++    selectedGuid: String?,
++    onBack: () -> Unit,
++    onSelect: (ServersCache) -> Unit,
++    onCopy: (ServersCache) -> Unit,
++    onEdit: (ServersCache) -> Unit,
++    onDelete: (ServersCache) -> Unit,
++    onAdd: () -> Unit,
++) {
++    var query by rememberSaveable { mutableStateOf("") }
++    var filterName by rememberSaveable { mutableStateOf("") } // "" = semua
++    var copiedGuid by remember { mutableStateOf<String?>(null) }
++    LaunchedEffect(copiedGuid) {
++        if (copiedGuid != null) {
++            delay(2000)
++            copiedGuid = null
++        }
++    }
++
++    val q = query.trim()
++    val visible = profiles.filter { item ->
++        val p = item.profile
++        (filterName.isEmpty() || p.configType.name == filterName) &&
++            (q.isEmpty() || p.remarks.contains(q, ignoreCase = true) || p.server.orEmpty().contains(q, ignoreCase = true))
++    }
++
++    Box(Modifier.fillMaxSize()) {
++        Column(
++            Modifier
++                .fillMaxSize()
++                .systemBarsPadding()
++        ) {
++            Row(
++                Modifier
++                    .fillMaxWidth()
++                    .padding(horizontal = 12.dp, vertical = 10.dp),
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                Text(
++                    "‹",
++                    color = SuyadiColors.Sky,
++                    fontSize = 34.sp,
++                    modifier = Modifier
++                        .clip(RoundedCornerShape(12.dp))
++                        .clickable(onClick = onBack)
++                        .padding(horizontal = 12.dp)
++                )
++                Text(
++                    "Kelola config",
++                    color = SuyadiColors.TextMain,
++                    fontSize = 22.sp,
++                    fontWeight = FontWeight.Bold,
++                    modifier = Modifier.weight(1f)
++                )
++                Box(
++                    Modifier
++                        .size(44.dp)
++                        .clip(RoundedCornerShape(14.dp))
++                        .background(Brush.verticalGradient(listOf(Color(0xFF38BDF8), Color(0xFF0EA5E9))))
++                        .clickable(onClick = onAdd),
++                    contentAlignment = Alignment.Center
++                ) {
++                    Text("＋", color = SuyadiColors.Navy, fontSize = 24.sp, fontWeight = FontWeight.Bold)
++                }
++                Spacer(Modifier.width(6.dp))
++            }
++
++            val searchShape = RoundedCornerShape(14.dp)
++            Box(
++                Modifier
++                    .fillMaxWidth()
++                    .padding(horizontal = 18.dp)
++                    .clip(searchShape)
++                    .background(GlassFill)
++                    .border(1.dp, GlassBorder, searchShape)
++                    .padding(horizontal = 14.dp, vertical = 12.dp)
++            ) {
++                if (query.isEmpty()) {
++                    Text("🔍  Cari config…", color = SuyadiColors.Muted, fontSize = 15.sp)
++                }
++                BasicTextField(
++                    value = query,
++                    onValueChange = { query = it },
++                    singleLine = true,
++                    textStyle = TextStyle(color = SuyadiColors.TextMain, fontSize = 15.sp),
++                    cursorBrush = SolidColor(SuyadiColors.Sky),
++                    modifier = Modifier.fillMaxWidth()
++                )
++            }
++
++            Row(
++                Modifier
++                    .fillMaxWidth()
++                    .padding(horizontal = 18.dp, vertical = 12.dp)
++                    .clip(RoundedCornerShape(14.dp))
++                    .background(Color.White.copy(alpha = 0.06f))
++                    .padding(4.dp)
++            ) {
++                Segment("Semua", filterName.isEmpty(), Modifier.weight(1f)) { filterName = "" }
++                Segment("VLESS", filterName == EConfigType.VLESS.name, Modifier.weight(1f)) { filterName = EConfigType.VLESS.name }
++                Segment("VMess", filterName == EConfigType.VMESS.name, Modifier.weight(1f)) { filterName = EConfigType.VMESS.name }
++                Segment("Trojan", filterName == EConfigType.TROJAN.name, Modifier.weight(1f)) { filterName = EConfigType.TROJAN.name }
++            }
++
++            Text(
++                "${visible.size} config · ketuk untuk memilih",
++                color = SuyadiColors.Muted,
++                fontSize = 12.sp,
++                modifier = Modifier.padding(horizontal = 22.dp, vertical = 2.dp)
++            )
++
++            LazyColumn(
++                Modifier.weight(1f),
++                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 100.dp),
++                verticalArrangement = Arrangement.spacedBy(10.dp)
++            ) {
++                if (visible.isEmpty()) {
++                    item {
++                        Text(
++                            if (profiles.isEmpty())
++                                "Belum ada config. Tekan ＋ untuk menempel link vmess / vless / trojan."
++                            else
++                                "Tidak ada config yang cocok.",
++                            color = SuyadiColors.Muted,
++                            fontSize = 13.sp,
++                            textAlign = TextAlign.Center,
++                            modifier = Modifier
++                                .fillMaxWidth()
++                                .padding(vertical = 24.dp)
++                        )
++                    }
++                }
++                items(visible, key = { it.guid }) { item ->
++                    val p = item.profile
++                    val isSelected = item.guid == selectedGuid
++                    val copied = copiedGuid == item.guid
++                    val shape = RoundedCornerShape(18.dp)
++                    Column(
++                        Modifier
++                            .fillMaxWidth()
++                            .clip(shape)
++                            .background(GlassFill)
++                            .border(
++                                if (isSelected || copied) 1.5.dp else 1.dp,
++                                when {
++                                    copied -> SuyadiColors.Green
++                                    isSelected -> SuyadiColors.Sky.copy(alpha = 0.85f)
++                                    else -> GlassBorder
++                                },
++                                shape
++                            )
++                            .clickable { onSelect(item) }
++                            .padding(horizontal = 14.dp, vertical = 12.dp)
++                    ) {
++                        Row(verticalAlignment = Alignment.CenterVertically) {
++                            Text(
++                                p.remarks.ifBlank { p.server.orEmpty() },
++                                color = SuyadiColors.TextMain,
++                                fontSize = 16.sp,
++                                fontWeight = FontWeight.SemiBold,
++                                maxLines = 1,
++                                overflow = TextOverflow.Ellipsis,
++                                modifier = Modifier.weight(1f)
++                            )
++                            Spacer(Modifier.width(8.dp))
++                            Text(
++                                protocolLabel(p.configType).uppercase(),
++                                color = SuyadiColors.Sky,
++                                fontSize = 10.sp,
++                                fontWeight = FontWeight.Bold,
++                                modifier = Modifier
++                                    .clip(RoundedCornerShape(8.dp))
++                                    .background(SuyadiColors.Sky.copy(alpha = 0.15f))
++                                    .padding(horizontal = 8.dp, vertical = 3.dp)
++                            )
++                            if (isSelected) {
++                                Spacer(Modifier.width(6.dp))
++                                Text(
++                                    "DIPAKAI",
++                                    color = SuyadiColors.Green,
++                                    fontSize = 10.sp,
++                                    fontWeight = FontWeight.Bold,
++                                    modifier = Modifier
++                                        .clip(RoundedCornerShape(8.dp))
++                                        .background(SuyadiColors.Green.copy(alpha = 0.15f))
++                                        .padding(horizontal = 8.dp, vertical = 3.dp)
++                                )
++                            }
++                        }
++                        Text(
++                            "${p.server}:${p.serverPort}",
++                            color = SuyadiColors.Muted,
++                            fontSize = 13.sp,
++                            maxLines = 1,
++                            overflow = TextOverflow.Ellipsis,
++                            modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
++                        )
++                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++                            ActionChip(
++                                if (copied) "✓ Tersalin" else "⧉ Salin",
++                                if (copied) SuyadiColors.Green else SuyadiColors.Sky,
++                                Modifier.weight(1f)
++                            ) {
++                                copiedGuid = item.guid
++                                onCopy(item)
++                            }
++                            ActionChip("✎ Edit", SuyadiColors.Sky, Modifier.weight(1f)) { onEdit(item) }
++                            ActionChip("🗑 Hapus", SuyadiColors.Red, Modifier.weight(1f)) { onDelete(item) }
++                        }
++                    }
++                }
++            }
++        }
++
++        Box(
++            Modifier
++                .align(Alignment.BottomEnd)
++                .systemBarsPadding()
++                .padding(end = 18.dp, bottom = 18.dp)
++                .clip(RoundedCornerShape(30.dp))
++                .background(Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFF0EA5E9))))
++                .clickable(onClick = onAdd)
++                .padding(horizontal = 20.dp, vertical = 14.dp)
++        ) {
++            Text("＋  Tambah config", color = SuyadiColors.Navy, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
++        }
++    }
++}
++
++@Composable
++private fun ActionChip(label: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
++    Box(
++        modifier
++            .clip(RoundedCornerShape(12.dp))
++            .background(color.copy(alpha = 0.14f))
++            .clickable(onClick = onClick)
++            .padding(vertical = 9.dp),
++        contentAlignment = Alignment.Center
++    ) {
++        Text(label, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 +    }
 +}
 +

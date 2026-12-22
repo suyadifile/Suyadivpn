@@ -47,7 +47,8 @@ Alurnya: ambil config dari website, salin linknya, tempel di aplikasi, lalu teka
 - Tambah config dari clipboard, QR, file, atau manual
 - Ubah Address server (Host dan SNI tetap suyadi.web.id)
 - Langganan (subscription) untuk memakai link dari panel
-- Edit dan hapus config
+- Halaman **Kelola config**: cari, filter, pilih, **salin link**, edit, dan hapus config
+- **Bagikan ke hotspot**: HP lain yang tersambung ke hotspotmu bisa memakai koneksi VPN lewat proxy (atur proxy manual di HP tersebut)
 
 ## Cara pakai
 
