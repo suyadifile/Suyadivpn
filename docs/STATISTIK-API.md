@@ -31,6 +31,9 @@ Pengguna bisa mematikannya: **Menu → Statistik anonim**.
 Lihat `server-example/schema.sql`. Satu baris per `install_id`; `first_seen` dan `last_seen` diperbarui tiap ping.
 
 ## Contoh endpoint
+`server-example/python/` (Python: Flask atau FastAPI, SQLite, tanpa pustaka tambahan): `app_stats.py` (inti), `flask_stats.py`, `fastapi_stats.py`. Halaman admin bawaan ditolak sampai `is_admin()` / `require_admin()` diisi dengan login admin yang sudah ada.
+
+Contoh PHP:
 `server-example/ping.php` (PHP + MySQL). Kalau website memakai bahasa lain, logikanya sama:
 1. Validasi: `install_id` berupa UUID, panjang field dibatasi.
 2. Batasi laju per IP (misal 30 permintaan/menit) supaya tidak dibanjiri.
