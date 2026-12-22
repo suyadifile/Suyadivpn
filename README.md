@@ -66,6 +66,10 @@ Angka seperti penggunaan RAM dan kestabilan tergantung HP dan jaringan masing-ma
 - Dibangun dengan bantuan Claude (Anthropic).
 - Basis kode: [v2rayNG](https://github.com/2dust/v2rayNG) oleh 2dust (GPL-3.0).
 
+## Privasi dan statistik
+
+Aplikasi mengirim **statistik anonim** ke suyadi.web.id agar pemilik tahu berapa perangkat yang memakainya: ID acak, versi aplikasi, versi Android, jenis CPU, dan merek/model HP, paling banyak sekali sehari. **Tidak** dikirim: config, akun, situs yang dikunjungi, atau isi lalu lintas. Bisa dimatikan di **Menu → Statistik anonim**. Detail teknis: [docs/STATISTIK-API.md](docs/STATISTIK-API.md).
+
 ## Untuk developer
 
 Repo ini berisi patch (`suyadivpn-v2rayng.patch`) di atas [v2rayNG](https://github.com/2dust/v2rayNG) (GPL-3.0) dan workflow build `.github/workflows/build-app.yml`.

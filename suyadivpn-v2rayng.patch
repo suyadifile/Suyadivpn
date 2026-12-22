@@ -139,10 +139,10 @@ index 0000000..493be70
 +}
 diff --git a/V2rayNG/app/src/main/java/com/v2ray/ang/suyadi/SuyadiHomeScreen.kt b/V2rayNG/app/src/main/java/com/v2ray/ang/suyadi/SuyadiHomeScreen.kt
 new file mode 100644
-index 0000000..198f427
+index 0000000..148e779
 --- /dev/null
 +++ b/V2rayNG/app/src/main/java/com/v2ray/ang/suyadi/SuyadiHomeScreen.kt
-@@ -0,0 +1,954 @@
+@@ -0,0 +1,967 @@
 +package com.v2ray.ang.suyadi
 +
 +import android.os.SystemClock
@@ -292,6 +292,7 @@ index 0000000..198f427
 +
 +    var page by rememberSaveable { mutableStateOf(0) } // 0 = utama, 1 = kelola config
 +    var menuOpen by remember { mutableStateOf(false) }
++    var statsOn by remember { mutableStateOf(SuyadiTelemetry.isEnabled()) }
 +    var addOpen by remember { mutableStateOf(false) }
 +    var deleteTarget by remember { mutableStateOf<ServersCache?>(null) }
 +    var profiles by remember { mutableStateOf(emptyList<ServersCache>()) }
@@ -388,6 +389,18 @@ index 0000000..198f427
 +                            DropdownMenuItem(
 +                                text = { Text("Langganan (subscription)") },
 +                                onClick = { menuOpen = false; onNavigate(MainDestination.Subscriptions) }
++                            )
++                            DropdownMenuItem(
++                                text = { Text(if (statsOn) "Statistik anonim: Aktif" else "Statistik anonim: Nonaktif") },
++                                onClick = {
++                                    statsOn = !statsOn
++                                    SuyadiTelemetry.setEnabled(statsOn)
++                                    Toast.makeText(
++                                        context,
++                                        if (statsOn) "Statistik anonim diaktifkan" else "Statistik anonim dimatikan",
++                                        Toast.LENGTH_SHORT
++                                    ).show()
++                                }
 +                            )
 +                            DropdownMenuItem(
 +                                text = { Text("Pengaturan") },
@@ -1097,6 +1110,102 @@ index 0000000..198f427
 +            .padding(vertical = 12.dp)
 +    )
 +}
+diff --git a/V2rayNG/app/src/main/java/com/v2ray/ang/suyadi/SuyadiTelemetry.kt b/V2rayNG/app/src/main/java/com/v2ray/ang/suyadi/SuyadiTelemetry.kt
+new file mode 100644
+index 0000000..3442446
+--- /dev/null
++++ b/V2rayNG/app/src/main/java/com/v2ray/ang/suyadi/SuyadiTelemetry.kt
+@@ -0,0 +1,90 @@
++package com.v2ray.ang.suyadi
++
++import android.os.Build
++import com.v2ray.ang.BuildConfig
++import com.v2ray.ang.handler.MmkvManager
++import com.v2ray.ang.util.LogUtil
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.launch
++import org.json.JSONObject
++import java.net.HttpURLConnection
++import java.net.URL
++import java.util.UUID
++
++/**
++ * Statistik pemakaian anonim untuk server suyadi.web.id: berapa perangkat memasang dan memakai aplikasi.
++ *
++ * Yang dikirim: ID acak (dibuat aplikasi, bukan ID perangkat), versi aplikasi, versi Android,
++ * jenis CPU (ABI), dan merek/model HP. TIDAK dikirim: config, akun, IP tujuan, riwayat, atau isi lalu lintas.
++ * Dikirim paling banyak sekali per ~20 jam saat aplikasi dibuka, tanpa mengganggu pemakaian bila gagal.
++ */
++object SuyadiTelemetry {
++    const val ENDPOINT = "https://suyadi.web.id/api/app/ping"
++
++    private const val KEY_ENABLED = "suyadi_stats_enabled"
++    private const val KEY_ID = "suyadi_install_id"
++    private const val KEY_LAST = "suyadi_stats_last"
++    private const val MIN_INTERVAL_MS = 20L * 60 * 60 * 1000
++
++    fun isEnabled(): Boolean = MmkvManager.decodeSettingsBool(KEY_ENABLED, true)
++
++    fun setEnabled(enabled: Boolean) {
++        MmkvManager.encodeSettings(KEY_ENABLED, enabled)
++    }
++
++    private fun installId(): String {
++        val saved = MmkvManager.decodeSettingsString(KEY_ID)
++        if (!saved.isNullOrBlank()) return saved
++        val fresh = UUID.randomUUID().toString()
++        MmkvManager.encodeSettings(KEY_ID, fresh)
++        return fresh
++    }
++
++    /** Panggil saat aplikasi dibuka. Aman dipanggil berulang; jaringan dikerjakan di thread IO. */
++    fun pingIfDue() {
++        if (!isEnabled()) return
++        val now = System.currentTimeMillis()
++        val last = MmkvManager.decodeSettingsString(KEY_LAST)?.toLongOrNull() ?: 0L
++        if (now - last < MIN_INTERVAL_MS) return
++        val firstTime = last == 0L
++        val id = installId()
++
++        CoroutineScope(Dispatchers.IO).launch {
++            try {
++                val body = JSONObject().apply {
++                    put("install_id", id)
++                    put("event", if (firstTime) "install" else "open")
++                    put("app_version", BuildConfig.VERSION_NAME)
++                    put("version_code", BuildConfig.VERSION_CODE)
++                    put("package", BuildConfig.APPLICATION_ID)
++                    put("android_sdk", Build.VERSION.SDK_INT)
++                    put("abi", Build.SUPPORTED_ABIS.firstOrNull().orEmpty())
++                    put("device", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
++                }.toString().toByteArray()
++
++                val conn = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
++                    requestMethod = "POST"
++                    connectTimeout = 8000
++                    readTimeout = 8000
++                    doOutput = true
++                    setRequestProperty("Content-Type", "application/json")
++                    setRequestProperty("User-Agent", "SuyadiVPN/${BuildConfig.VERSION_NAME}")
++                }
++                try {
++                    conn.outputStream.use { it.write(body) }
++                    if (conn.responseCode in 200..299) {
++                        MmkvManager.encodeSettings(KEY_LAST, now.toString())
++                    } else {
++                        LogUtil.w(message = "SuyadiTelemetry: server answered ${conn.responseCode}")
++                    }
++                } finally {
++                    conn.disconnect()
++                }
++            } catch (e: Exception) {
++                // Gagal (offline / server mati) tidak boleh mengganggu aplikasi; coba lagi saat dibuka berikutnya.
++                LogUtil.w(message = "SuyadiTelemetry: ping failed: ${e.javaClass.simpleName}")
++            }
++        }
++    }
++}
 diff --git a/V2rayNG/app/src/main/java/com/v2ray/ang/suyadi/TrafficMonitor.kt b/V2rayNG/app/src/main/java/com/v2ray/ang/suyadi/TrafficMonitor.kt
 new file mode 100644
 index 0000000..ba85d08
@@ -1191,7 +1300,7 @@ index 0000000..ba85d08
 +    }
 +}
 diff --git a/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/main/MainActivity.kt b/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/main/MainActivity.kt
-index 8e0cabc..45460f2 100644
+index 8e0cabc..3e8711f 100644
 --- a/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/main/MainActivity.kt
 +++ b/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/main/MainActivity.kt
 @@ -30,7 +30,7 @@ import com.v2ray.ang.ui.mobile.SubSettingActivity
@@ -1203,15 +1312,16 @@ index 8e0cabc..45460f2 100644
  import com.v2ray.ang.ui.mobile.server.ProfileEditorResult
  import com.v2ray.ang.ui.mobile.server.ServerCustomConfigActivity
  import com.v2ray.ang.ui.mobile.server.ServerGroupActivity
-@@ -92,6 +92,7 @@ open class MainActivity : HelperBaseComponentActivity() {
+@@ -92,6 +92,8 @@ open class MainActivity : HelperBaseComponentActivity() {
  
      override fun onCreate(savedInstanceState: Bundle?) {
          super.onCreate(savedInstanceState)
 +        com.v2ray.ang.suyadi.TrafficMonitor.ensureDefaults()
++        com.v2ray.ang.suyadi.SuyadiTelemetry.pingIfDue()
          mainViewModel.onAction(MainAction.Initialize)
  
          checkAndRequestPermission(PermissionType.POST_NOTIFICATIONS) {}
-@@ -123,7 +124,7 @@ open class MainActivity : HelperBaseComponentActivity() {
+@@ -123,7 +125,7 @@ open class MainActivity : HelperBaseComponentActivity() {
          onAction: (MainAction) -> Unit,
          onNavigate: (MainDestination) -> Unit
      ) {
