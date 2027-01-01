@@ -46,7 +46,7 @@ t = layar(); ok("config terpakai lagi", "Nexaku-Budi-1" in t, t)
 ketuk("START"); time.sleep(4)
 for b in ("OK", "Allow", "ALLOW"):
     if b in layar().split("\n"): ketuk(b, wajib=False); break
-ok("tersambung", tunggu(lambda: "Terhubung" in layar() and "STOP" in layar(), 40), layar()); ok("lalu lintas lewat server VPN", tunggu(lambda: "accepted" in srv(), 40), srv()[-900:]); time.sleep(8); foto("4-tersambung")
+ok("tersambung", tunggu(lambda: "Terhubung" in layar() and "STOP" in layar(), 40), layar()); ok("lalu lintas lewat server VPN", tunggu(lambda: "accepted" in srv(), 40), srv()[-900:]); time.sleep(8); foto("4-tersambung"); ok("tulisan tes hanya sekali", layar().count("Ketuk untuk tes koneksi") == 1, layar()); ketuk("Ketuk untuk tes koneksi"); ok("tes koneksi", tunggu(lambda: "Internet lancar" in layar(), 40), layar())
 sh("input keyevent HOME"); time.sleep(5); sh(f"am start -W -n {A}/com.v2ray.ang.ui.mobile.main.MainActivity"); time.sleep(4); m = re.search(r"(\d\d):(\d\d):(\d\d)", layar()); ok("lama sambungan tidak mengulang", m and int(m[2]) * 60 + int(m[3]) >= 15, layar())
 sh("cmd statusbar expand-notifications"); time.sleep(3); t = layar(); foto("5-notifikasi"); ok("notifikasi bermerek Nexaku", "Nexaku" in t and not re.search("suyadi|v2rayng", t, re.I), t); sh("cmd statusbar collapse"); time.sleep(2)
 ketuk("STOP"); ok("terputus", tunggu(lambda: "Terputus" in layar(), 20), layar())
