@@ -1,0 +1,25 @@
+ok    terpasang
+ok    layar awal
+ok    tanpa merek lain
+ok    versi baru ditawarkan dari sumber cadangan
+ok    config masuk dan dipakai
+ok    tersalin
+ok    tanya sebelum hapus
+ok    terhapus
+ok    tempel dari clipboard
+ok    config terpakai lagi
+ok    tersambung
+ok    lalu lintas lewat server VPN
+ok    tulisan tes hanya sekali
+ok    tes koneksi
+ok    lama sambungan tidak mengulang
+ok    notifikasi bermerek Nexaku
+ok    terputus
+ok    menu
+ok    rincian versi baru
+ok    berkas yang sidiknya salah ditolak
+ok    terunduh, pemasang Android terbuka
+ok    versi baru menimpa yang lama
+ok    config tetap ada setelah diperbarui
+ok    sudah versi terbaru
+ok    tidak pernah mogok

@@ -1,0 +1,113 @@
+Fetching distribution.
+Downloading https://services.gradle.org/distributions/gradle-9.9.4-bin.zip
+............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%............90%.............100%
+
+Welcome to Gradle 9.9.4!
+
+Here are the highlights of this release:
+ - Performance improvements for Kotlin DSL compilation
+ - Test filtering for non-method JUnit Platform tests
+ - Wrapper settings preserved on upgrade
+ - Predefined groups in the Problems API
+
+For more details see https://docs.gradle.org/9.9.4/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:preBuild UP-TO-DATE
+> Task :app:prePlaystoreReleaseBuild UP-TO-DATE
+> Task :app:mergePlaystoreReleaseJniLibFolders
+> Task :app:mergePlaystoreReleaseNativeLibs
+> Task :app:mergePlaystoreReleaseArtProfile
+> Task :app:stripPlaystoreReleaseDebugSymbols
+> Task :app:expandPlaystoreReleaseL8ArtProfileWildcards
+> Task :app:extractPlaystoreReleaseNativeSymbolTables
+> Task :app:generatePlaystoreReleaseBuildConfig
+> Task :app:checkPlaystoreReleaseDuplicateClasses
+> Task :app:extractPlaystoreReleaseSupportedLocales
+> Task :app:mapPlaystoreReleaseSourceSetPaths
+> Task :app:generatePlaystoreReleaseResources
+> Task :app:processPlaystoreReleaseNavigationResources
+> Task :app:javaPreCompilePlaystoreRelease
+> Task :app:checkPlaystoreReleaseAarMetadata
+> Task :app:compilePlaystoreReleaseNavigationResources
+> Task :app:createPlaystoreReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksPlaystoreRelease
+> Task :app:generatePlaystoreReleaseLocaleConfig
+> Task :app:processPlaystoreReleaseMainManifest
+> Task :app:packagePlaystoreReleaseResources
+> Task :app:parsePlaystoreReleaseLocalResources
+> Task :app:generatePlaystoreReleaseRFile
+> Task :app:processPlaystoreReleaseManifest
+> Task :app:mergePlaystoreReleaseResources
+> Task :app:mergePlaystoreReleaseNativeDebugMetadata
+> Task :app:extractProguardFiles
+> Task :app:mergePlaystoreReleaseStartupProfile
+> Task :app:processPlaystoreReleaseManifestForPackage
+> Task :app:generatePlaystoreReleaseAssets UP-TO-DATE
+> Task :app:mergePlaystoreReleaseAssets
+> Task :app:extractPlaystoreReleaseVersionControlInfo
+> Task :app:collectPlaystoreReleaseDependencies
+> Task :app:sdkPlaystoreReleaseDependencyData
+> Task :app:validateSigningPlaystoreRelease
+> Task :app:writePlaystoreReleaseAppMetadata
+> Task :app:writePlaystoreReleaseSigningConfigVersions
+> Task :app:compressPlaystoreReleaseAssets
+> Task :app:processPlaystoreReleaseResources
+> Task :app:compilePlaystoreReleaseKotlin
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/handler/SettingsManager.kt:518:25 'var pinSHA256: String?' is deprecated. Use pinnedCA256.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/handler/SettingsManager.kt:521:43 'var pinSHA256: String?' is deprecated. Use pinnedCA256.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/handler/SettingsManager.kt:522:21 'var pinSHA256: String?' is deprecated. Use pinnedCA256.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/handler/SettingsManager.kt:540:25 'var proxyChainProfiles: String?' is deprecated. Use proxyChainProfileList.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/handler/SettingsManager.kt:543:53 'var proxyChainProfiles: String?' is deprecated. Use proxyChainProfileList.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/handler/SettingsManager.kt:547:21 'var proxyChainProfiles: String?' is deprecated. Use proxyChainProfileList.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/lite/Beranda.kt:649:17 'fun BasicTextField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., readOnly: Boolean = ..., textStyle: TextStyle = ..., keyboardOptions: KeyboardOptions = ..., keyboardActions: KeyboardActions = ..., singleLine: Boolean = ..., maxLines: Int = ..., minLines: Int = ..., visualTransformation: VisualTransformation = ..., onTextLayout: (TextLayoutResult) -> Unit = ..., interactionSource: MutableInteractionSource? = ..., cursorBrush: Brush = ..., decorationBox: ComposableFunction1<ComposableFunction0<Unit>, Unit> = ...): Unit' is deprecated. Use the BasicTextField(state: TextFieldState, ...) overload instead. To migrate: create a TextFieldState via rememberTextFieldState(initialText) in composition or TextFieldState(initialText) in a state holder; read text from state.text and update it programmatically via state.edit { ... } or state.setTextAndPlaceCursorAtEnd(text); observe text changes for side effects via snapshotFlow { state.text }.collect { ... }; and replace onValueChange input filtering with InputTransformation, visualTransformation with OutputTransformation (or BasicSecureTextField for passwords), singleLine/maxLines/minLines with TextFieldLineLimits, decorationBox with TextFieldDecorator, and keyboardActions with KeyboardActionHandler. See https://developer.android.com/develop/ui/compose/text/migrate-state-based for full migration guidance.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/lite/Pembaruan.kt:63:26 Unnecessary safe call on a receiver of non-null type 'ResponseBody'.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/lite/Pembaruan.kt:114:21 Elvis operator (?:) always returns the left operand of non-nullable type 'ResponseBody'.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/service/DialerNativeService.kt:165:13 Unused return value of 'runCatching'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/BackupActivity.kt:279:36 'fun interface VisualTransformation : Any' is deprecated. The TextField flavors that use VisualTransformation are deprecated. Please refer to OutputTransformation.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/RoutingSettingActivity.kt:307:43 Elvis operator (?:) always returns the left operand of non-nullable type 'Boolean'.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/compose/Dialog.kt:125:31 'fun interface VisualTransformation : Any' is deprecated. The TextField flavors that use VisualTransformation are deprecated. Please refer to OutputTransformation.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/compose/Dialog.kt:125:54 'fun interface VisualTransformation : Any' is deprecated. The TextField flavors that use VisualTransformation are deprecated. Please refer to OutputTransformation.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/compose/SettingsItem.kt:163:44 'fun interface VisualTransformation : Any' is deprecated. The TextField flavors that use VisualTransformation are deprecated. Please refer to OutputTransformation.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/server/ServerCustomConfigActivity.kt:158:44 Unnecessary safe call on a receiver of non-null type 'ProfileItem'.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/server/ServerCustomConfigActivity.kt:160:38 Unnecessary safe call on a receiver of non-null type 'ProfileItem'.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/server/ServerCustomConfigActivity.kt:161:42 Unnecessary safe call on a receiver of non-null type 'ProfileItem'.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/server/ServerCustomConfigActivity.kt:369:29 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/server/ServerGroupActivity.kt:281:29 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/server/ServerProxyChainActivity.kt:249:29 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/tv/about/TvTranslatorsActivity.kt:74:62 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/tv/assets/TvUserAssetScreen.kt:146:92 Unused return value of 'invoke'.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/tv/compose/DpadFocus.kt:292:13 Unused return value of 'invoke'.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/tv/main/TvProfileGroup.kt:117:17 'when' is exhaustive so 'else' is redundant here.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/tv/main/TvProfileGroup.kt:179:49 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/ui/tv/main/TvProfileGroup.kt:270:113 Unused return value of 'invoke'. It was coerced to 'Unit' due to a functional parameter type.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/util/HttpUtil.kt:131:37 Unnecessary safe call on a receiver of non-null type 'ResponseBody'.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/util/HttpUtil.kt:214:45 Unnecessary safe call on a receiver of non-null type 'ResponseBody'.
+w: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/app/src/main/java/com/v2ray/ang/util/HttpUtil.kt:310:42 Elvis operator (?:) always returns the left operand of non-nullable type 'ResponseBody'.
+
+> Task :app:compilePlaystoreReleaseJavaWithJavac
+> Task :app:mergePlaystoreReleaseGeneratedProguardFiles
+> Task :app:compressPlaystoreReleaseJavaRes
+> Task :app:mergePlaystoreReleaseJavaResource
+> Task :app:expandPlaystoreReleaseArtProfileWildcards
+> Task :app:producePlaystoreReleaseComposeMapping
+> Task :app:generatePlaystoreReleaseLintVitalReportModel
+> Task :app:reportPlaystoreReleaseComposeMappingErrors
+> Task :app:minifyPlaystoreReleaseWithR8
+> Task :app:lintVitalAnalyzePlaystoreRelease
+> Task :app:lintVitalReportPlaystoreRelease
+> Task :app:lintVitalPlaystoreRelease
+> Task :app:convertShrunkResourcesToBinaryPlaystoreRelease
+> Task :app:optimizePlaystoreReleaseResources
+> Task :app:l8DexDesugarLibPlaystoreRelease
+> Task :app:mergePlaystoreReleaseComposeMapping
+> Task :app:compilePlaystoreReleaseArtProfile
+> Task :app:packagePlaystoreRelease
+> Task :app:createPlaystoreReleaseApkListingFileRedirect
+> Task :app:assemblePlaystoreRelease
+
+[Incubating] Problems report is available at: file:///home/runner/work/Suyadivpn/Suyadivpn/dasar/V2rayNG/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 6m 13s
+57 actionable tasks: 57 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.4/userguide/configuration_cache_enabling.html

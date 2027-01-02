@@ -1,0 +1,4 @@
+total 72760
+-rw-r--r-- 1 runner runner 24274705 Jan  2 02:24 NexakuLite-1.0.0-arm64-v8a.apk
+-rw-r--r-- 1 runner runner 24857667 Jan  2 02:24 NexakuLite-1.0.0-armeabi-v7a.apk
+-rw-r--r-- 1 runner runner 25370232 Jan  2 02:24 NexakuLite-1.0.0-x86_64.apk
