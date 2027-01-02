@@ -55,8 +55,13 @@ fokus = lambda: "".join(x for x in sh("dumpsys window").splitlines() if "mCurren
 ketuk("Menu"); t = layar(); foto("6-menu"); ok("menu", "Perbarui aplikasi" in t and "Versi " in t and "Statistik anonim" in t, t); ketuk("Perbarui aplikasi"); ok("rincian versi baru", tunggu(lambda: "Catatan uji" in layar(), 30), layar()); foto("7-pembaruan")
 ketuk("Perbarui", len([x for x in pohon().iter("node") if (x.get("text") or "").startswith("Perbarui")]) - 1); ok("berkas yang sidiknya salah ditolak", tunggu(lambda: "Unduhan terputus" in layar(), 90) and "installer" not in fokus().lower(), layar() + fokus()); ketuk("Tutup", wajib=False) or sh("input keyevent BACK")
 tulis(hashlib.sha256(isi).hexdigest()); ketuk("Menu"); ketuk("Perbarui aplikasi"); tunggu(lambda: "Catatan uji" in layar(), 30); ketuk("Perbarui", len([x for x in pohon().iter("node") if (x.get("text") or "").startswith("Perbarui")]) - 1)
-ok("terunduh, pemasang Android terbuka", tunggu(lambda: "installer" in fokus().lower(), 120), fokus() + layar()); foto("8-pemasang"); sh("input keyevent BACK"); time.sleep(2)
-r = adb("install", "-r", baru); ok("versi baru menimpa yang lama", "Success" in r.stdout, r.stdout + r.stderr); time.sleep(5); tulis("0" * 64, 1); sh(buka); time.sleep(8); t = layar(); ok("config tetap ada setelah diperbarui", "Nexaku-Budi-1" in t and "tersedia" not in t, t)
+ok("terunduh, pemasang Android terbuka", tunggu(lambda: "installer" in fokus().lower(), 120), fokus() + layar()); foto("8-pemasang")
+for _ in range(6): # tutup jendela pemasang sampai benar-benar hilang
+    if "installer" not in fokus().lower(): break
+    sh("input keyevent BACK"); time.sleep(2)
+    for p in ("com.google.android.packageinstaller", "com.android.packageinstaller"): sh(f"am force-stop {p}")
+    time.sleep(1)
+r = adb("install", "-r", baru); ok("versi baru menimpa yang lama", "Success" in r.stdout, r.stdout + r.stderr); time.sleep(5); tulis("0" * 64, 1); sh(buka); time.sleep(8); tunggu(lambda: "Kelola config" in layar(), 30); t = layar(); ok("config tetap ada setelah diperbarui", "Nexaku-Budi-1" in t and "tersedia" not in t, t)
 ketuk("Menu"); ketuk("Periksa pembaruan"); ok("sudah versi terbaru", tunggu(lambda: "Sudah versi terbaru" in layar(), 30), layar()); foto("9-terbaru"); sh("input keyevent BACK"); time.sleep(1); ketuk("Menu"); ketuk("Pengaturan"); time.sleep(3); foto("10-pengaturan"); sh("input keyevent BACK"); time.sleep(2)
 sh("wm size 720x1280; wm density 360; settings put system font_scale 1.3"); time.sleep(3); sh(buka); time.sleep(4); foto("11-kecil"); sh("wm size reset; wm density reset; settings put system font_scale 1.0")
 f = adb("logcat", "-d", "-s", "AndroidRuntime:E").stdout; ok("tidak pernah mogok", "FATAL" not in f, f[-3000:])
